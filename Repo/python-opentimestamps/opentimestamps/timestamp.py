@@ -62,7 +62,7 @@ def make_merkle_tree(timestamps, binop=cat_sha256):
         next_stamps = []
         for stamp in stamps:
             if prev_stamp is not None:
-                next_stamps.append(cat_sha256(stamp, prev_stamp))
+                next_stamps.append(cat_sha256(prev_stamp, stamp))
                 prev_stamp = None
             else:
                 prev_stamp = stamp
@@ -71,6 +71,6 @@ def make_merkle_tree(timestamps, binop=cat_sha256):
             return prev_stamp
 
         if prev_stamp is not None:
-            next_stamps.insert(0, prev_stamp)
+            next_stamps.append(prev_stamp)
 
         stamps = next_stamps
