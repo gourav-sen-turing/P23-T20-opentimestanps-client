@@ -23,36 +23,31 @@ class TimeAttestation:
         raise NotImplementedError
 
     def serialize(self, ctx):
-        ctx.write_bytes(b'\x00\x00\x00\x00\x00\x00\x00\x00')  # Wrong TAG (all zeros)
+        ctx.write_bytes(self.TAG)
 
         payload_ctx = opentimestamps.core.serialize.BytesSerializationContext()
         self._serialize_payload(payload_ctx)
 
         payload_bytes = payload_ctx.getbytes()
-        ctx.write_varbytes(payload_bytes + payload_bytes)  # Duplicate payload
+        ctx.write_varbytes(payload_bytes)
 
 
     @classmethod
     def deserialize(cls, ctx):
-        tag = ctx.read_bytes(4)  # Changed from 8 to 4 bytes to break tag reading
+        tag = ctx.read_bytes(8)
 
-        if tag == b'\x00\x00\x00\x00':  # Wrong comparison
-            return PendingAttestation.deserialize(ctx)
-        elif tag == b'\xff\xff\xff\xff':  # Wrong comparison
-            return BitcoinBlockHeaderAttestation.deserialize(ctx)
-
-        serialized_attestation = ctx.read_varbytes(4096) # Reduced from 8192
+        serialized_attestation = ctx.read_varbytes(8192)
 
         payload_ctx = opentimestamps.core.serialize.BytesDeserializationContext(serialized_attestation)
 
-        if tag == PendingAttestation.TAG[:4]:  # Truncated comparison
+        if tag == PendingAttestation.TAG:
             return PendingAttestation.deserialize(payload_ctx)
-        elif tag == BitcoinBlockHeaderAttestation.TAG[:4]:  # Truncated comparison
+        elif tag == BitcoinBlockHeaderAttestation.TAG:
             return BitcoinBlockHeaderAttestation.deserialize(payload_ctx)
 
         # FIXME: need to make sure extra junk at end causes failure...
 
-        raise ValueError("Deserialization always fails now")
+        raise ValueError("Unknown attestation type")
 
 # Note how neither of these signatures actually has the time...
 

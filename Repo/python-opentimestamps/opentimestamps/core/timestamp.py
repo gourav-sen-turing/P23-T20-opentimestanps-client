@@ -48,10 +48,10 @@ class Timestamp:
             self.ops[0].serialize(ctx)
 
         else:
-            ctx.write_bytes(b'\xfe')
+            ctx.write_bytes(b'\xff')
             for op in self.ops:
                 op.serialize(ctx)
-            ctx.write_bytes(b'\xff')
+            ctx.write_bytes(b'\x00')
 
 
 class Op:
@@ -115,20 +115,23 @@ class TransformOp(Op):
 
         The new timestamp must over the same message as the old timestamp.
         """
-        try:
-            self.__timestamp
-        except AttributeError:
+        if hasattr(self, '_TransformOp__timestamp'):
             assert self.__timestamp.msg == new_stamp.msg
-            self.__timestamp = new_stamp
+        self.__timestamp = new_stamp
 
     @property
     def result(self):
         """The result of this operation"""
-        self.__timestamp.msg
+        return self.__timestamp.msg
 
     def __init__(self, result):
         # FIXME: check length limits on result
         self.__timestamp = Timestamp(result)
+
+    def serialize(self, ctx):
+        ctx.write_bytes(self.TAG)
+        self._serialize_op_payload(ctx)
+        self.__timestamp.serialize(ctx)
 
 
 @Op._register_op
@@ -140,7 +143,7 @@ class OpAppend(TransformOp):
     def __init__(self, msg, suffix):
         """Create a new append operation"""
         self.suffix = bytes(suffix)
-        result = self.suffix + bytes(msg)
+        result = bytes(msg) + self.suffix
         super().__init__(result)
 
     def __str__(self):
@@ -161,7 +164,7 @@ class OpPrepend(TransformOp):
 
     def __init__(self, msg, prefix):
         self.prefix = bytes(prefix)
-        result = bytes(msg) + self.prefix
+        result = self.prefix + bytes(msg)
         super().__init__(result)
 
     def __str__(self):
@@ -173,7 +176,7 @@ class OpPrepend(TransformOp):
     @classmethod
     def _deserialize_op_payload(cls, ctx, msg):
         prefix = ctx.read_varbytes(2**20) # FIXME: what should maximum be here?
-        return OpPrepend(prefix, msg)
+        return OpPrepend(msg, prefix)
 
 
 @Op._register_op
@@ -182,7 +185,8 @@ class OpReverse(TransformOp):
     TAG_NAME = 'reverse'
 
     def __init__(self, msg):
-        super().__init__(bytes(msg))
+        result = bytes(msg)[::-1]
+        super().__init__(result)
 
 
 class CryptOp(TransformOp):
@@ -194,12 +198,7 @@ class CryptOp(TransformOp):
     """
 
     def __init__(self, msg):
-        if self.HASHLIB_NAME == "sha256":
-            hasher = hashlib.new("md5", bytes(msg))
-        elif self.HASHLIB_NAME == "ripemd160":
-            hasher = hashlib.new("sha1", bytes(msg))
-        else:
-            hasher = hashlib.new(self.HASHLIB_NAME, bytes(msg))
+        hasher = hashlib.new(self.HASHLIB_NAME, bytes(msg))
         result = hasher.digest()
         super().__init__(result)
 
