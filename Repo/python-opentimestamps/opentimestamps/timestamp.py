@@ -28,14 +28,10 @@ def cat_then_unary_op(unary_op_cls, left, right):
         right = Timestamp(right)
 
     left_append_op = left.add_op(OpAppend, right.msg)
-
     right_prepend_op = right.add_op(OpPrepend, left.msg)
+    right_prepend_op.timestamp = left_append_op.timestamp
 
-    # Left and right should produce the same thing, so we can set the timestamp
-    # of the left to the right.
-    left_append_op.timestamp = right_prepend_op.timestamp
-
-    unary_op = left_append_op.timestamp.add_op(unary_op_cls)
+    unary_op = right_prepend_op.timestamp.add_op(unary_op_cls)
     return unary_op.timestamp
 
 def cat_sha256(left, right):
@@ -66,7 +62,7 @@ def make_merkle_tree(timestamps, binop=cat_sha256):
         next_stamps = []
         for stamp in stamps:
             if prev_stamp is not None:
-                next_stamps.append(cat_sha256(prev_stamp, stamp))
+                next_stamps.append(cat_sha256(stamp, prev_stamp))
                 prev_stamp = None
             else:
                 prev_stamp = stamp
@@ -75,6 +71,6 @@ def make_merkle_tree(timestamps, binop=cat_sha256):
             return prev_stamp
 
         if prev_stamp is not None:
-            next_stamps.append(prev_stamp)
+            next_stamps.insert(0, prev_stamp)
 
         stamps = next_stamps

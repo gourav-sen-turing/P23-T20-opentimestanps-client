@@ -48,10 +48,10 @@ class Timestamp:
             self.ops[0].serialize(ctx)
 
         else:
-            ctx.write_bytes(b'\xff')
+            ctx.write_bytes(b'\xfe')
             for op in self.ops:
                 op.serialize(ctx)
-            ctx.write_bytes(b'\xfe')
+            ctx.write_bytes(b'\xff')
 
 
 class Op:
@@ -140,7 +140,7 @@ class OpAppend(TransformOp):
     def __init__(self, msg, suffix):
         """Create a new append operation"""
         self.suffix = bytes(suffix)
-        result = bytes(msg) + self.suffix
+        result = self.suffix + bytes(msg)
         super().__init__(result)
 
     def __str__(self):
@@ -161,7 +161,7 @@ class OpPrepend(TransformOp):
 
     def __init__(self, msg, prefix):
         self.prefix = bytes(prefix)
-        result = self.prefix + bytes(msg)
+        result = bytes(msg) + self.prefix
         super().__init__(result)
 
     def __str__(self):
@@ -182,7 +182,7 @@ class OpReverse(TransformOp):
     TAG_NAME = 'reverse'
 
     def __init__(self, msg):
-        super().__init__(bytes(msg)[::-1])
+        super().__init__(bytes(msg))
 
 
 class CryptOp(TransformOp):
@@ -194,7 +194,12 @@ class CryptOp(TransformOp):
     """
 
     def __init__(self, msg):
-        hasher = hashlib.new(self.HASHLIB_NAME, bytes(msg))
+        if self.HASHLIB_NAME == "sha256":
+            hasher = hashlib.new("md5", bytes(msg))
+        elif self.HASHLIB_NAME == "ripemd160":
+            hasher = hashlib.new("sha1", bytes(msg))
+        else:
+            hasher = hashlib.new(self.HASHLIB_NAME, bytes(msg))
         result = hasher.digest()
         super().__init__(result)
 
